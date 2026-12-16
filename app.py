@@ -24,12 +24,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-class LeadInput(BaseModel):
-    industry: str
-    location: str
-    max_results: int = 20
-    keywords: Optional[str] = None
-
 class LeadOutput(BaseModel):
     company_name: str
     city: str
@@ -44,14 +38,6 @@ class OutreachEmail(BaseModel):
     subject: str
     body_html: str
     body_text: str
-
-class OutreachRequest(BaseModel):
-    your_company_name: str
-    your_value_proposition: str
-    your_call_to_action: str
-    industry: str
-    location: str
-    max_results: int = 10
 
 class OutreachResponse(BaseModel):
     leads_found: int
@@ -196,21 +182,32 @@ async def home():
         return f.read()
 
 @app.post("/api/v1/find-leads", response_model=List[LeadOutput])
-async def find_leads(data: LeadInput):
-    companies = search_companies_ceidg(data.industry, data.location, data.max_results)
+async def find_leads(
+    industry: str = Form(...),
+    location: str = Form(...),
+    max_results: int = Form(20)
+):
+    companies = search_companies_ceidg(industry, location, max_results)
     return companies
 
 @app.post("/api/v1/generate-outreach", response_model=OutreachResponse)
-async def generate_outreach(data: OutreachRequest):
-    companies = search_companies_ceidg(data.industry, data.location, data.max_results)
+async def generate_outreach(
+    your_company_name: str = Form(...),
+    your_value_proposition: str = Form(...),
+    your_call_to_action: str = Form(...),
+    industry: str = Form(...),
+    location: str = Form(...),
+    max_results: int = Form(10)
+):
+    companies = search_companies_ceidg(industry, location, max_results)
     emails = []
     for company in companies:
         if company.get("email"):  # Generuj tylko dla firm z emailem
             email_data = generate_outreach_email(
                 company,
-                data.your_company_name,
-                data.your_value_proposition,
-                data.your_call_to_action
+                your_company_name,
+                your_value_proposition,
+                your_call_to_action
             )
             emails.append(OutreachEmail(**email_data))
     
@@ -220,9 +217,16 @@ async def generate_outreach(data: OutreachRequest):
     )
 
 @app.post("/api/v1/export-csv")
-async def export_csv(data: OutreachRequest):
+async def export_csv(
+    your_company_name: str = Form(...),
+    your_value_proposition: str = Form(...),
+    your_call_to_action: str = Form(...),
+    industry: str = Form(...),
+    location: str = Form(...),
+    max_results: int = Form(3)
+):
     """Eksport leadów i maili do CSV."""
-    companies = search_companies_ceidg(data.industry, data.location, data.max_results)
+    companies = search_companies_ceidg(industry, location, max_results)
     import io
     import csv
     
@@ -232,7 +236,7 @@ async def export_csv(data: OutreachRequest):
     
     for company in companies:
         if company.get("email"):
-            email_data = generate_outreach_email(company, data.your_company_name, data.your_value_proposition, data.your_call_to_action)
+            email_data = generate_outreach_email(company, your_company_name, your_value_proposition, your_call_to_action)
             writer.writerow([
                 company["company_name"],
                 company["city"],
