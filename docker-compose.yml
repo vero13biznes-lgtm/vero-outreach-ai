@@ -1,0 +1,20 @@
+version: '3.8'
+
+services:
+  outreach_ai:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: vero_outreach_ai
+    ports:
+      - "8003:8000"
+    environment:
+      - ENVIRONMENT=production
+    volumes:
+      - ./index.html:/app/index.html:ro
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
